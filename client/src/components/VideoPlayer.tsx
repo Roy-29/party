@@ -151,6 +151,12 @@ export function VideoPlayer({
   }, [messages.length, overlayChatOpen, effectiveFullscreen]);
 
   useEffect(() => {
+    if (!media) {
+      setIsPseudoFullscreen(false);
+    }
+  }, [media]);
+
+  useEffect(() => {
     if (!effectiveFullscreen) {
       setOverlayChatOpen(false);
       setUnreadCount(0);
@@ -468,6 +474,7 @@ export function VideoPlayer({
     const video = videoRef.current;
     if (!video) return;
     runWithRemoteGuard(() => {
+      pendingRemotePlayRef.current = true;
       video
         .play()
         .then(() => {
@@ -475,7 +482,9 @@ export function VideoPlayer({
           setAutoplayBlocked(false);
           onRequestSync();
         })
-        .catch(() => {});
+        .catch(() => {
+          pendingRemotePlayRef.current = false;
+        });
     });
   };
 
