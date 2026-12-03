@@ -473,8 +473,15 @@ export function VideoPlayer({
           handleToggleMute();
         }
       }}
-      className="group relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl focus:outline-none"
+      className="group flex w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl focus:outline-none"
     >
+      <div
+        className={
+          isFullscreen
+            ? 'relative min-h-0 w-full flex-1 overflow-hidden bg-black'
+            : 'relative aspect-video w-full overflow-hidden bg-black'
+        }
+      >
       {/* Subtle Toasts & Floating Reactions always sit above the stage */}
       <StatusToasts toasts={toasts} />
       <FloatingReactions reactions={floatingReactions} />
@@ -630,78 +637,15 @@ export function VideoPlayer({
         </div>
       )}
 
-      {/* Case 3: Google Drive Preview Embed fallback mode */}
+      {/* Case 3: Google Drive Preview Embed fallback mode (full 16:9 stage) */}
       {media && media.playbackMode === 'embed' && media.embedUrl && (
-        <div className="relative flex h-full w-full flex-col bg-black">
-          <iframe
-            src={media.embedUrl}
-            allow="autoplay; fullscreen"
-            allowFullScreen
-            title={media.title || 'Google Drive Preview'}
-            className="h-full w-full flex-1 border-0"
-          />
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-zinc-950/95 px-3 py-2 text-xs text-zinc-300">
-            <div className="flex items-center gap-2">
-              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[11px] text-amber-300">
-                Drive Embed
-              </span>
-              <span className="text-zinc-400">
-                Party cue timer:{' '}
-                <strong className="font-mono text-zinc-100">{formatTimestamp(embedElapsed)}</strong>
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  playback.isPlaying ? onPause(embedElapsed) : onPlay(embedElapsed, 1)
-                }
-                className="rounded-lg border border-white/10 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-100 hover:bg-zinc-700"
-              >
-                {playback.isPlaying ? 'Pause Cue Timer' : 'Start Cue Timer'}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenMediaModal}
-                className="rounded-lg bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-300 hover:bg-amber-500/25"
-              >
-                Switch Source
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setOverlayChatOpen((prev) => !prev);
-                  setUnreadCount(0);
-                }}
-                title="Toggle in-player chat"
-                className={`relative flex h-7 w-7 items-center justify-center rounded-lg transition ${
-                  overlayChatOpen
-                    ? 'bg-amber-500 text-zinc-950'
-                    : 'bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
-                }`}
-              >
-                <MessageSquare className="h-3.5 w-3.5" />
-                {unreadCount > 0 && !overlayChatOpen && (
-                  <span className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-zinc-950">
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={handleToggleFullscreen}
-                aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-                className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
-              >
-                {isFullscreen ? (
-                  <Minimize className="h-3.5 w-3.5" />
-                ) : (
-                  <Maximize className="h-3.5 w-3.5" />
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
+        <iframe
+          src={media.embedUrl}
+          allow="autoplay; fullscreen"
+          allowFullScreen
+          title={media.title || 'Google Drive Preview'}
+          className="h-full w-full border-0"
+        />
       )}
 
       {/* Case 4: Standard Synced HTML5 Video Player */}
@@ -1183,6 +1127,72 @@ export function VideoPlayer({
             </div>
           )}
         </>
+      )}
+      </div>
+
+      {/* Drive Embed Control Strip placed cleanly below the 16:9 stage so buttons never clip */}
+      {media && media.playbackMode === 'embed' && media.embedUrl && (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-zinc-950 px-3 py-2 text-xs text-zinc-300">
+          <div className="flex items-center gap-2">
+            <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[11px] text-amber-300">
+              Drive Embed
+            </span>
+            <span className="text-[11px] text-zinc-400 sm:text-xs">
+              Cue:{' '}
+              <strong className="font-mono text-zinc-100">{formatTimestamp(embedElapsed)}</strong>
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                playback.isPlaying ? onPause(embedElapsed) : onPlay(embedElapsed, 1)
+              }
+              className="rounded-lg border border-white/10 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-100 hover:bg-zinc-700"
+            >
+              {playback.isPlaying ? 'Pause Cue' : 'Start Cue'}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenMediaModal}
+              className="rounded-lg bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-300 hover:bg-amber-500/25"
+            >
+              Source
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOverlayChatOpen((prev) => !prev);
+                setUnreadCount(0);
+              }}
+              title="Toggle in-player chat"
+              className={`relative flex h-7 w-7 items-center justify-center rounded-lg transition ${
+                overlayChatOpen
+                  ? 'bg-amber-500 text-zinc-950'
+                  : 'bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              {unreadCount > 0 && !overlayChatOpen && (
+                <span className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-zinc-950">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+            >
+              {isFullscreen ? (
+                <Minimize className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
