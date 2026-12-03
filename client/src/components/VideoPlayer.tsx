@@ -117,6 +117,8 @@ export function VideoPlayer({
   const [showControls, setShowControls] = useState(true);
   const [isBuffering, setIsBuffering] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
+  const [unsupportedAudio, setUnsupportedAudio] = useState(false);
+  const [audioWarningDismissed, setAudioWarningDismissed] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [hoverPercent, setHoverPercent] = useState(0);
@@ -192,6 +194,8 @@ export function VideoPlayer({
   useEffect(() => {
     const video = videoRef.current;
     setStreamError(null);
+    setUnsupportedAudio(false);
+    setAudioWarningDismissed(false);
     setAutoplayBlocked(false);
 
     if (hlsRef.current) {
@@ -699,6 +703,8 @@ export function VideoPlayer({
               if (!video) return;
               setDuration(video.duration || 0);
               setStreamError(null);
+              video.muted = isMuted;
+              video.volume = volume;
 
               const liveTarget = playback.isPlaying
                 ? playback.currentTime +
@@ -736,7 +742,39 @@ export function VideoPlayer({
             }}
             onTimeUpdate={() => {
               const video = videoRef.current;
-              if (video) setCurrentTime(video.currentTime);
+              if (!video) return;
+              setCurrentTime(video.currentTime);
+
+              // Detect silent playback caused by unsupported AC3/DTS/E-AC3 audio codecs in browsers
+              if (
+                !unsupportedAudio &&
+                !audioWarningDismissed &&
+                !video.paused &&
+                video.currentTime > 1.5 &&
+                !video.muted &&
+                video.volume > 0
+              ) {
+                const mediaEl = video as HTMLVideoElement & {
+                  webkitAudioDecodedByteCount?: number;
+                  mozHasAudio?: boolean;
+                  audioTracks?: { length: number };
+                };
+                const hasZeroDecodedAudio =
+                  (typeof mediaEl.webkitAudioDecodedByteCount === 'number' &&
+                    mediaEl.webkitAudioDecodedByteCount === 0) ||
+                  mediaEl.mozHasAudio === false ||
+                  (mediaEl.audioTracks && mediaEl.audioTracks.length === 0);
+
+                if (hasZeroDecodedAudio) {
+                  setUnsupportedAudio(true);
+                }
+              }
+            }}
+            onVolumeChange={() => {
+              const video = videoRef.current;
+              if (!video) return;
+              setIsMuted(video.muted || video.volume === 0);
+              setVolume(video.volume);
             }}
             onWaiting={() => setIsBuffering(true)}
             onPlaying={() => {
@@ -812,6 +850,40 @@ export function VideoPlayer({
           {isBuffering && !streamError && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
               <div className="h-10 w-10 animate-spin rounded-full border-2 border-amber-400 border-t-transparent" />
+            </div>
+          )}
+
+          {/* Silent / Unsupported Audio Codec Banner (AC3 / DTS / MKV) */}
+          {unsupportedAudio && !audioWarningDismissed && !streamError && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute top-3 left-3 right-3 z-30 mx-auto flex max-w-xl flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-zinc-950/90 px-3.5 py-2.5 text-xs text-zinc-100 shadow-xl backdrop-blur-md"
+            >
+              <div className="flex items-center gap-2">
+                <VolumeX className="h-4 w-4 shrink-0 text-amber-400" />
+                <span>
+                  No audio detected — this video&apos;s audio track (e.g. Dolby AC3/DTS) isn&apos;t
+                  decoded natively by the browser.
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {media.sourceType === 'gdrive' && media.embedUrl && (
+                  <button
+                    type="button"
+                    onClick={onSwitchDriveToEmbed}
+                    className="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 transition hover:bg-amber-400"
+                  >
+                    Switch to Drive Preview (With Sound)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setAudioWarningDismissed(true)}
+                  className="rounded-lg bg-white/10 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/20"
+                >
+                  Dismiss
+                </button>
+              </div>
             </div>
           )}
 

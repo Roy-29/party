@@ -226,7 +226,7 @@ export function MediaSourcePanel({
                   onChange={(e) => setDrivePreferEmbed(e.target.checked)}
                   className="h-3.5 w-3.5 rounded accent-amber-500"
                 />
-                <span>Use Drive Preview Embed (for &gt;100MB files)</span>
+                <span>Use Drive Preview Embed (for &gt;100MB or AC3/DTS audio movies)</span>
               </label>
             </div>
           )}
