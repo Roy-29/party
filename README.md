@@ -50,16 +50,26 @@ npm run install:all
 Copy the example files (defaults work out of the box for local development):
 
 - **Windows PowerShell:**
+
   ```powershell
   Copy-Item server\.env.example server\.env
   Copy-Item client\.env.example client\.env
   ```
 
 Defaults:
+
 - Backend (`server/.env`): `PORT=4000`, `CLIENT_ORIGIN=http://localhost:5173`
 - Frontend (`client/.env`): `VITE_SOCKET_URL=http://localhost:4000`
 
 ### 3. Run Backend & Frontend Together
+
+Start both servers and open the app automatically in your browser:
+
+```bash
+npm start
+```
+
+Or run them without auto-opening a browser tab:
 
 ```bash
 npm run dev
@@ -68,10 +78,13 @@ npm run dev
 Or run them in two separate terminals:
 
 - **Terminal 1 (Backend Socket.io server on `http://localhost:4000`):**
+
   ```bash
   npm --prefix server run dev
   ```
+
 - **Terminal 2 (Frontend Vite dev server on `http://localhost:5173`):**
+
   ```bash
   npm --prefix client run dev
   ```
