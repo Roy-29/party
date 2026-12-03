@@ -46,9 +46,9 @@ export function ChatPanel({
       </div>
 
       {/* Quick Reactions Strip */}
-      <div className="flex items-center justify-between gap-1 border-b border-white/10 bg-zinc-950/50 px-3 py-2">
-        <span className="text-[11px] font-medium text-zinc-500">React:</span>
-        <div className="flex items-center gap-1">
+      <div className="flex items-center gap-2 border-b border-white/10 bg-zinc-950/50 px-3 py-2">
+        <span className="hidden text-[11px] font-medium text-zinc-500 sm:inline">React:</span>
+        <div className="flex flex-1 items-center justify-between gap-1 sm:justify-end">
           {QUICK_REACTIONS.map((emoji) => (
             <button
               key={emoji}
@@ -56,7 +56,7 @@ export function ChatPanel({
               disabled={disabled}
               onClick={() => onSendReaction(emoji)}
               title={`Send ${emoji} reaction`}
-              className="flex h-8 w-9 items-center justify-center rounded-lg border border-transparent bg-zinc-900/80 text-base transition hover:scale-110 hover:border-white/15 hover:bg-zinc-800 active:scale-95 disabled:opacity-40"
+              className="flex h-9 flex-1 items-center justify-center rounded-lg border border-transparent bg-zinc-900/80 text-base transition hover:scale-110 hover:border-white/15 hover:bg-zinc-800 active:scale-95 disabled:opacity-40 sm:h-8 sm:w-9 sm:flex-none"
             >
               {emoji}
             </button>
@@ -133,7 +133,7 @@ export function ChatPanel({
           disabled={disabled}
           maxLength={1000}
           placeholder={disabled ? 'Reconnecting to chat...' : 'Message your friend...'}
-          className="flex-1 rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500/60 focus:outline-none sm:text-sm"
+          className="flex-1 rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-base text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500/60 focus:outline-none sm:text-sm"
         />
         <button
           type="submit"

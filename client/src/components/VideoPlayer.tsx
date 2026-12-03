@@ -400,9 +400,16 @@ export function VideoPlayer({
 
   const handleToggleFullscreen = useCallback(() => {
     const el = containerRef.current;
+    const video = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
     if (!el) return;
     if (!document.fullscreenElement) {
-      el.requestFullscreen?.().catch(() => {});
+      if (el.requestFullscreen) {
+        el.requestFullscreen().catch(() => {
+          video?.webkitEnterFullscreen?.();
+        });
+      } else {
+        video?.webkitEnterFullscreen?.();
+      }
     } else {
       document.exitFullscreen?.().catch(() => {});
     }
@@ -464,7 +471,7 @@ export function VideoPlayer({
       {overlayChatOpen && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute top-3 right-3 bottom-20 z-30 flex w-72 flex-col overflow-hidden rounded-2xl border border-white/15 bg-zinc-950/85 shadow-2xl backdrop-blur-lg sm:w-80"
+          className="absolute top-2 right-2 bottom-16 z-30 flex w-[min(86vw,320px)] flex-col overflow-hidden rounded-2xl border border-white/15 bg-zinc-950/90 shadow-2xl backdrop-blur-lg sm:top-3 sm:right-3 sm:bottom-20 sm:w-80"
         >
           <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-100">
@@ -536,7 +543,7 @@ export function VideoPlayer({
               onChange={(e) => setOverlayDraft(e.target.value)}
               disabled={chatDisabled}
               placeholder="Chat..."
-              className="flex-1 rounded-lg border border-white/10 bg-zinc-900/90 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500/60 focus:outline-none"
+              className="flex-1 rounded-lg border border-white/10 bg-zinc-900/90 px-2.5 py-1.5 text-base text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500/60 focus:outline-none sm:text-xs"
             />
             <button
               type="submit"
@@ -863,9 +870,9 @@ export function VideoPlayer({
                 </div>
               )}
 
-              {/* Scrubbable Progress Timeline */}
+              {/* Scrubbable Progress Timeline (mouse + touch-drag) */}
               <div
-                className="relative mb-2.5 flex h-4 cursor-pointer items-center"
+                className="relative mb-2 flex h-7 touch-none cursor-pointer items-center sm:mb-2.5 sm:h-5"
                 onMouseMove={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
                   const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
@@ -877,6 +884,30 @@ export function VideoPlayer({
                   const rect = e.currentTarget.getBoundingClientRect();
                   const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                   if (duration > 0) handleSeekTo(pct * duration);
+                }}
+                onTouchStart={(e) => {
+                  const touch = e.touches[0];
+                  if (!touch || duration <= 0) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const pct = Math.max(0, Math.min(1, (touch.clientX - rect.left) / rect.width));
+                  setHoverPercent(pct * 100);
+                  setHoverTime(pct * duration);
+                }}
+                onTouchMove={(e) => {
+                  const touch = e.touches[0];
+                  if (!touch || duration <= 0) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const pct = Math.max(0, Math.min(1, (touch.clientX - rect.left) / rect.width));
+                  setHoverPercent(pct * 100);
+                  setHoverTime(pct * duration);
+                }}
+                onTouchEnd={(e) => {
+                  const touch = e.changedTouches[0];
+                  setHoverTime(null);
+                  if (!touch || duration <= 0) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const pct = Math.max(0, Math.min(1, (touch.clientX - rect.left) / rect.width));
+                  handleSeekTo(pct * duration);
                 }}
               >
                 {hoverTime !== null && duration > 0 && (
@@ -929,8 +960,8 @@ export function VideoPlayer({
                     <RotateCw className="h-4 w-4" />
                   </button>
 
-                  {/* Volume */}
-                  <div className="hidden items-center gap-1.5 sm:flex">
+                  {/* Volume / Mute */}
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={handleToggleMute}
@@ -950,7 +981,7 @@ export function VideoPlayer({
                       step={0.05}
                       value={isMuted ? 0 : volume}
                       onChange={handleVolumeChange}
-                      className="h-1 w-16 cursor-pointer accent-amber-500"
+                      className="hidden h-1 w-16 cursor-pointer accent-amber-500 sm:block"
                     />
                   </div>
 

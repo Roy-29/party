@@ -103,21 +103,21 @@ export function MediaSourcePanel({
       </div>
 
       {/* Tabs */}
-      <div className="mb-4 grid grid-cols-3 gap-1.5 rounded-xl bg-zinc-950/70 p-1">
+      <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-zinc-950/70 p-1">
         <button
           type="button"
           onClick={() => {
             setActiveTab('gdrive');
             setError(null);
           }}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+          className={`flex items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] font-medium transition sm:gap-1.5 sm:px-2.5 sm:text-xs ${
             activeTab === 'gdrive'
               ? 'bg-amber-500 text-zinc-950 shadow-sm'
               : 'text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <HardDrive className="h-3.5 w-3.5" />
-          <span>Google Drive</span>
+          <HardDrive className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Google Drive</span>
         </button>
         <button
           type="button"
@@ -125,14 +125,14 @@ export function MediaSourcePanel({
             setActiveTab('direct');
             setError(null);
           }}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+          className={`flex items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] font-medium transition sm:gap-1.5 sm:px-2.5 sm:text-xs ${
             activeTab === 'direct'
               ? 'bg-amber-500 text-zinc-950 shadow-sm'
               : 'text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <Globe className="h-3.5 w-3.5" />
-          <span>Direct URL</span>
+          <Globe className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Direct URL</span>
         </button>
         <button
           type="button"
@@ -140,14 +140,14 @@ export function MediaSourcePanel({
             setActiveTab('local');
             setError(null);
           }}
-          className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
+          className={`flex items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] font-medium transition sm:gap-1.5 sm:px-2.5 sm:text-xs ${
             activeTab === 'local'
               ? 'bg-amber-500 text-zinc-950 shadow-sm'
               : 'text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <FolderOpen className="h-3.5 w-3.5" />
-          <span>Local File</span>
+          <FolderOpen className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">Local File</span>
         </button>
       </div>
 
@@ -190,7 +190,7 @@ export function MediaSourcePanel({
                   setError(null);
                 }}
                 placeholder="https://drive.google.com/file/d/1A2B3C.../view?usp=sharing"
-                className="w-full rounded-xl border border-white/10 bg-zinc-950/90 py-2.5 pr-3 pl-9 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none"
+                className="w-full rounded-xl border border-white/10 bg-zinc-950/90 py-2.5 pr-3 pl-9 text-base text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none sm:text-sm"
               />
             </div>
 
@@ -216,7 +216,7 @@ export function MediaSourcePanel({
                   value={customTitle}
                   onChange={(e) => setCustomTitle(e.target.value)}
                   placeholder="e.g., Interstellar (1080p)"
-                  className="w-full rounded-xl border border-white/10 bg-zinc-950/80 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-zinc-950/80 px-3 py-2 text-base text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none sm:text-xs"
                 />
               </div>
 
@@ -273,7 +273,7 @@ export function MediaSourcePanel({
                 setError(null);
               }}
               placeholder="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
-              className="w-full rounded-xl border border-white/10 bg-zinc-950/90 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none"
+              className="w-full rounded-xl border border-white/10 bg-zinc-950/90 px-3 py-2.5 text-base text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none sm:text-sm"
             />
           </div>
 
