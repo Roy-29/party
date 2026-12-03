@@ -79,13 +79,24 @@ export function parseGoogleDriveUrl(input: string): GoogleDriveParseResult {
 }
 
 function buildResult(fileId: string, rawUrl: string): ParsedGoogleDriveLink {
+  const encodedId = encodeURIComponent(fileId);
   return {
     ok: true,
     fileId,
     rawUrl,
-    streamUrl: `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`,
-    embedUrl: `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`,
+    streamUrl: `/api/drive/stream?fileId=${encodedId}`,
+    embedUrl: `https://drive.google.com/file/d/${encodedId}/preview`,
   };
+}
+
+export function resolveDriveProxyUrl(fileId: string, apiBase = ''): string {
+  const cleanBase = apiBase.replace(/\/+$/, '');
+  return `${cleanBase}/api/drive/stream?fileId=${encodeURIComponent(fileId)}`;
+}
+
+export function resolveDriveCheckUrl(fileId: string, apiBase = ''): string {
+  const cleanBase = apiBase.replace(/\/+$/, '');
+  return `${cleanBase}/api/drive/check?fileId=${encodeURIComponent(fileId)}`;
 }
 
 export function validateDirectVideoUrl(input: string): { ok: true; url: string; isHls: boolean } | { ok: false; error: string } {

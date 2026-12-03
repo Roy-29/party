@@ -9,7 +9,7 @@ test('parses standard /file/d/<ID>/view share URL', () => {
     assert.equal(res.fileId, '1AbCdEfGhIjKlMnOpQrStUvWxYz123456');
     assert.equal(
       res.streamUrl,
-      'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOpQrStUvWxYz123456',
+      '/api/drive/stream?fileId=1AbCdEfGhIjKlMnOpQrStUvWxYz123456',
     );
     assert.equal(
       res.embedUrl,

@@ -3,6 +3,7 @@ import http from 'node:http';
 import cors from 'cors';
 import express from 'express';
 import { Server } from 'socket.io';
+import { handleDriveStreamRequest } from './driveProxy.js';
 import { RoomStore } from './roomStore.js';
 import { registerWatchPartySocket } from './socketHandler.js';
 
@@ -33,6 +34,14 @@ app.get('/health', (_req, res) => {
     activeRooms: store.getRoomCount(),
     timestamp: Date.now(),
   });
+});
+
+app.get('/api/drive/stream', (req, res) => {
+  void handleDriveStreamRequest(req, res, { maxChunkBytes: 4 * 1024 * 1024 });
+});
+
+app.get('/api/drive/check', (req, res) => {
+  void handleDriveStreamRequest(req, res);
 });
 
 app.get('/api/rooms/:roomId', (req, res) => {

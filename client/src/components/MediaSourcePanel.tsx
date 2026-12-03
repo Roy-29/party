@@ -160,15 +160,14 @@ export function MediaSourcePanel({
               <span className="font-medium text-white">&ldquo;Anyone with the link&rdquo;</span>.
             </li>
             <li>
-              For smaller files (&lt;100 MB), SyncStream streams directly in the synced HTML5 player
-              with full Play/Pause/Seek/Speed control.
+              SyncStream streams public Drive files (including large &gt;100 MB videos) through
+              its built-in Range streaming proxy with full Play/Pause/Seek/Speed sync.
             </li>
             <li>
-              If Google Drive blocks direct streaming (files &gt;100 MB virus-scan gate or CORS),
-              switch to <span className="font-medium text-white">Local File Sync</span> (both
-              friends open the same downloaded file for instant 0-latency sync) or paste a direct{' '}
-              <code className="rounded bg-zinc-900 px-1 py-0.5 text-amber-300">.mp4</code> /{' '}
-              <code className="rounded bg-zinc-900 px-1 py-0.5 text-amber-300">.m3u8</code> URL.
+              If Google Drive refuses access (private link, 24h download quota exceeded) or the
+              file uses an unsupported browser codec (e.g., MKV/HEVC), switch to{' '}
+              <span className="font-medium text-white">Drive Preview Embed</span> or{' '}
+              <span className="font-medium text-white">Local File Sync</span>.
             </li>
           </ul>
         </div>

@@ -37,6 +37,7 @@ import {
   type PlaybackState,
   type StatusToast,
 } from '../types/watchParty';
+import { resolveDriveCheckUrl, resolveDriveProxyUrl } from '../utils/driveParser';
 import { formatBytes, formatClockTime, formatTimestamp } from '../utils/timeFormat';
 import { FloatingReactions } from './FloatingReactions';
 import { StatusToasts } from './StatusToasts';
@@ -154,11 +155,16 @@ export function VideoPlayer({
     setOverlayDraft('');
   };
 
+  const apiBaseUrl = (import.meta.env.VITE_SOCKET_URL || '').trim();
+
   const resolvedVideoSrc = useMemo(() => {
     if (!media || media.playbackMode === 'embed') return null;
     if (media.sourceType === 'local') return localObjectUrl;
+    if (media.sourceType === 'gdrive' && media.fileId) {
+      return resolveDriveProxyUrl(media.fileId, apiBaseUrl);
+    }
     return media.streamUrl || null;
-  }, [media, localObjectUrl]);
+  }, [media, localObjectUrl, apiBaseUrl]);
 
   const needsLocalFileMatch =
     media?.sourceType === 'local' && !localObjectUrl;
@@ -775,10 +781,24 @@ export function VideoPlayer({
             }}
             onError={() => {
               setIsBuffering(false);
-              if (media.sourceType === 'gdrive') {
-                setStreamError(
-                  'Google Drive blocked direct <video> playback (common for files >100 MB virus-scan prompts, private links, or CORS limits).',
-                );
+              if (media.sourceType === 'gdrive' && media.fileId) {
+                setStreamError('Checking Google Drive stream availability...');
+                fetch(resolveDriveCheckUrl(media.fileId, apiBaseUrl))
+                  .then((r) => r.json())
+                  .then((data: { ok?: boolean; error?: string; contentType?: string }) => {
+                    if (data && data.ok === false && data.error) {
+                      setStreamError(data.error);
+                    } else {
+                      setStreamError(
+                        `Google Drive returned stream (${data?.contentType || 'video'}), which this browser cannot decode (common for .mkv / HEVC / AC3 files). Switch to Drive Preview Embed or Local File Sync.`,
+                      );
+                    }
+                  })
+                  .catch(() => {
+                    setStreamError(
+                      'Could not load the Google Drive stream. Ensure sharing is set to "Anyone with the link", or switch to Drive Preview Embed / Local File Sync.',
+                    );
+                  });
               } else {
                 setStreamError(
                   'This video stream could not be played in the browser. Verify the URL is public and CORS-enabled, or use Local File Sync.',
