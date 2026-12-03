@@ -106,6 +106,7 @@ export function VideoPlayer({
   const pendingRemoteSeekTargetRef = useRef<number | null>(null);
   const pendingRemoteSeekTimerRef = useRef<number | null>(null);
   const hideControlsTimerRef = useRef<number | null>(null);
+  const playingSinceRef = useRef<number | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -197,6 +198,7 @@ export function VideoPlayer({
     setUnsupportedAudio(false);
     setAudioWarningDismissed(false);
     setAutoplayBlocked(false);
+    playingSinceRef.current = null;
 
     if (hlsRef.current) {
       hlsRef.current.destroy();
@@ -685,6 +687,18 @@ export function VideoPlayer({
                   </span>
                 )}
               </button>
+              <button
+                type="button"
+                onClick={handleToggleFullscreen}
+                aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+              >
+                {isFullscreen ? (
+                  <Minimize className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize className="h-3.5 w-3.5" />
+                )}
+              </button>
             </div>
           </div>
         </div>
@@ -745,20 +759,29 @@ export function VideoPlayer({
               if (!video) return;
               setCurrentTime(video.currentTime);
 
+              const mediaEl = video as HTMLVideoElement & {
+                webkitAudioDecodedByteCount?: number;
+                mozHasAudio?: boolean;
+                audioTracks?: { length: number };
+              };
+              if (
+                typeof mediaEl.webkitAudioDecodedByteCount === 'number' &&
+                mediaEl.webkitAudioDecodedByteCount > 0
+              ) {
+                if (unsupportedAudio) setUnsupportedAudio(false);
+                return;
+              }
+
               // Detect silent playback caused by unsupported AC3/DTS/E-AC3 audio codecs in browsers
+              const playedMs = playingSinceRef.current ? Date.now() - playingSinceRef.current : 0;
               if (
                 !unsupportedAudio &&
                 !audioWarningDismissed &&
                 !video.paused &&
-                video.currentTime > 1.5 &&
+                playedMs > 2200 &&
                 !video.muted &&
                 video.volume > 0
               ) {
-                const mediaEl = video as HTMLVideoElement & {
-                  webkitAudioDecodedByteCount?: number;
-                  mozHasAudio?: boolean;
-                  audioTracks?: { length: number };
-                };
                 const hasZeroDecodedAudio =
                   (typeof mediaEl.webkitAudioDecodedByteCount === 'number' &&
                     mediaEl.webkitAudioDecodedByteCount === 0) ||
@@ -776,10 +799,16 @@ export function VideoPlayer({
               setIsMuted(video.muted || video.volume === 0);
               setVolume(video.volume);
             }}
-            onWaiting={() => setIsBuffering(true)}
+            onWaiting={() => {
+              setIsBuffering(true);
+              playingSinceRef.current = null;
+            }}
             onPlaying={() => {
               setIsBuffering(false);
               setIsPlaying(true);
+              if (playingSinceRef.current === null) {
+                playingSinceRef.current = Date.now();
+              }
             }}
             onPlay={() => {
               setIsPlaying(true);
@@ -789,6 +818,7 @@ export function VideoPlayer({
             }}
             onPause={() => {
               setIsPlaying(false);
+              playingSinceRef.current = null;
               if (!isGuardActive() && videoRef.current && !videoRef.current.ended) {
                 onPause(videoRef.current.currentTime);
               }
