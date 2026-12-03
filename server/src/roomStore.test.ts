@@ -74,3 +74,43 @@ test('expired disconnected slot frees room and empty rooms are pruned after TTL'
   assert.equal(store.cleanupExpiredRooms(50_001 + EMPTY_ROOM_TTL_MS), 1);
   assert.equal(store.getRoomCount(), 0);
 });
+
+test('restoreRoom recreates expired/recycled room with preserved media and live playback', () => {
+  const store = new RoomStore();
+  const restored = store.restoreRoom(
+    'CINE42',
+    'Maya',
+    'c1',
+    's1',
+    {
+      media: {
+        sourceType: 'gdrive',
+        playbackMode: 'video',
+        fileId: '1AbCdEfGhIjKlMnOpQrStUvWxYz123456',
+        updatedBy: 'Maya',
+        updatedAt: 1000,
+      },
+      playback: {
+        isPlaying: true,
+        currentTime: 60,
+        playbackRate: 1,
+        updatedAt: 1000,
+      },
+    },
+    6000,
+  );
+  assert.equal(restored.ok, true);
+  if (restored.ok) {
+    assert.equal(restored.roomState.roomId, 'CINE42');
+    assert.equal(restored.roomState.playback.currentTime, 65);
+    assert.equal(restored.roomState.media?.fileId, '1AbCdEfGhIjKlMnOpQrStUvWxYz123456');
+  }
+
+  // Friend joining restored room works seamlessly as guest
+  const guest = store.restoreRoom('CINE42', 'Liam', 'c2', 's2', undefined, 7000);
+  assert.equal(guest.ok, true);
+  if (guest.ok) {
+    assert.equal(guest.role, 'guest');
+    assert.equal(guest.roomState.participants.length, 2);
+  }
+});

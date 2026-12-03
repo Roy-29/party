@@ -63,6 +63,14 @@ export interface JoinRoomPayload {
   clientId: string;
 }
 
+export interface RestoreRoomPayload {
+  roomId: string;
+  displayName: string;
+  clientId: string;
+  media?: MediaSourceState | null;
+  playback?: PlaybackState | null;
+}
+
 export interface RoomActionAck {
   ok: boolean;
   error?: string;

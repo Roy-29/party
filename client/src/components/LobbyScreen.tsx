@@ -4,6 +4,7 @@ import type { ConnectionStatus, RoomActionAck } from '../types/watchParty';
 
 interface LobbyScreenProps {
   initialRoomCode: string;
+  initialError?: string | null;
   connectionStatus: ConnectionStatus;
   connectionError: string | null;
   onReconnect: () => void;
@@ -13,6 +14,7 @@ interface LobbyScreenProps {
 
 export function LobbyScreen({
   initialRoomCode,
+  initialError = null,
   connectionStatus,
   connectionError,
   onReconnect,
@@ -29,7 +31,7 @@ export function LobbyScreen({
   });
   const [roomCode, setRoomCode] = useState(initialRoomCode);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
 
   const persistName = (name: string) => {
     try {
@@ -184,7 +186,9 @@ export function LobbyScreen({
                 type="text"
                 value={displayName}
                 onChange={(e) => {
-                  setDisplayName(e.target.value);
+                  const val = e.target.value;
+                  setDisplayName(val);
+                  persistName(val);
                   setError(null);
                 }}
                 maxLength={32}

@@ -7,6 +7,7 @@ import type {
   JoinRoomPayload,
   PlaybackEventPayload,
   ReactionPayload,
+  RestoreRoomPayload,
   RoomActionAck,
   SetMediaPayload,
   SyncReportPayload,
@@ -66,6 +67,47 @@ export function registerWatchPartySocket(io: Server, store: RoomStore): void {
         systemMessage: result.reconnected
           ? null
           : result.roomState.messages[result.roomState.messages.length - 1],
+      });
+
+      const peers = store.getPeerSockets(result.roomState.roomId, socket.id);
+      const hostOrPeer = peers.find((p) => p.role === 'host') ?? peers[0];
+      if (hostOrPeer) {
+        io.to(hostOrPeer.socketId).emit('request-host-sync', {
+          targetSocketId: socket.id,
+          requesterName: displayName,
+        });
+      }
+    });
+
+    socket.on('restore-room', (payload: RestoreRoomPayload, ack?: (res: RoomActionAck) => void) => {
+      const roomId = normalizeRoomId(payload?.roomId || '');
+      const displayName = payload?.displayName?.trim();
+      const clientId = payload?.clientId?.trim() || socket.id;
+
+      if (!displayName) {
+        ack?.({ ok: false, error: 'Display name is required.' });
+        return;
+      }
+
+      const result = store.restoreRoom(
+        roomId,
+        displayName,
+        clientId,
+        socket.id,
+        { media: payload?.media ?? null, playback: payload?.playback ?? null },
+      );
+
+      if ('error' in result) {
+        ack?.({ ok: false, error: result.error });
+        return;
+      }
+
+      socket.join(result.roomState.roomId);
+      ack?.({
+        ok: true,
+        roomId: result.roomState.roomId,
+        role: result.role,
+        roomState: result.roomState,
       });
 
       const peers = store.getPeerSockets(result.roomState.roomId, socket.id);

@@ -23,11 +23,75 @@ export interface RemoteSyncCommand {
   actorName: string;
 }
 
+interface StoredWatchSession {
+  roomId: string;
+  displayName: string;
+  media: MediaSourceState | null;
+  playback: PlaybackState;
+}
+
+const SESSION_STORAGE_KEY = 'syncstream_active_session';
+
+function readUrlRoomCode(): string {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  } catch {
+    return '';
+  }
+}
+
+function loadStoredSession(): StoredWatchSession | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredWatchSession>;
+    if (!parsed?.roomId || !parsed?.displayName) return null;
+
+    const urlRoom = readUrlRoomCode();
+    // If the user explicitly opened a different room invite link, don't override it
+    if (urlRoom && urlRoom !== parsed.roomId) {
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+
+    return {
+      roomId: parsed.roomId,
+      displayName: parsed.displayName,
+      media: parsed.media ?? null,
+      playback: parsed.playback ?? {
+        isPlaying: false,
+        currentTime: 0,
+        playbackRate: 1,
+        updatedAt: Date.now(),
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredSession(session: StoredWatchSession | null): void {
+  try {
+    if (!session) {
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function useWatchParty(socket: Socket | null) {
   const clientIdRef = useRef<string>(getOrCreateClientId());
+  const initialStoredRef = useRef<StoredWatchSession | null>(loadStoredSession());
+
   const [roomId, setRoomId] = useState<string | null>(null);
   const [role, setRole] = useState<ParticipantRole>('host');
-  const [displayName, setDisplayName] = useState<string>('');
+  const [displayName, setDisplayName] = useState<string>(
+    initialStoredRef.current?.displayName || '',
+  );
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [media, setMedia] = useState<MediaSourceState | null>(null);
   const [playback, setPlayback] = useState<PlaybackState>({
@@ -42,15 +106,30 @@ export function useWatchParty(socket: Socket | null) {
   const [remoteCommand, setRemoteCommand] = useState<RemoteSyncCommand | null>(null);
   const [localObjectUrl, setLocalObjectUrl] = useState<string | null>(null);
   const [localFileName, setLocalFileName] = useState<string | null>(null);
+  const [isRestoringSession, setIsRestoringSession] = useState<boolean>(
+    Boolean(initialStoredRef.current),
+  );
+  const [restoreError, setRestoreError] = useState<string | null>(null);
 
-  // Ref for reading live video element state when responding to peer sync-requests
-  const playbackSnapshotGetterRef = useRef<(() => { isPlaying: boolean; currentTime: number; playbackRate: number }) | null>(null);
-  const sessionCredentialsRef = useRef<{ roomId: string; displayName: string } | null>(null);
+  const playbackSnapshotGetterRef = useRef<
+    (() => { isPlaying: boolean; currentTime: number; playbackRate: number }) | null
+  >(null);
+  const sessionCredentialsRef = useRef<StoredWatchSession | null>(initialStoredRef.current);
   const localObjectUrlRef = useRef<string | null>(null);
+  const localFileNameRef = useRef<string | null>(null);
+  const roomIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     localObjectUrlRef.current = localObjectUrl;
   }, [localObjectUrl]);
+
+  useEffect(() => {
+    localFileNameRef.current = localFileName;
+  }, [localFileName]);
+
+  useEffect(() => {
+    roomIdRef.current = roomId;
+  }, [roomId]);
 
   useEffect(() => {
     return () => {
@@ -60,6 +139,19 @@ export function useWatchParty(socket: Socket | null) {
     };
   }, []);
 
+  // Keep sessionStorage synced with latest room/media/playback so F5 refresh & server recycles recover cleanly
+  useEffect(() => {
+    if (!roomId || !displayName) return;
+    const nextStored: StoredWatchSession = {
+      roomId,
+      displayName,
+      media,
+      playback,
+    };
+    sessionCredentialsRef.current = nextStored;
+    saveStoredSession(nextStored);
+  }, [roomId, displayName, media, playback]);
+
   const pushToast = useCallback((message: string, tone: StatusToast['tone'] = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setToasts((prev) => [...prev.slice(-3), { id, message, tone, createdAt: Date.now() }]);
@@ -68,16 +160,35 @@ export function useWatchParty(socket: Socket | null) {
     }, 3600);
   }, []);
 
-  const applyRoomSnapshot = useCallback((snapshot: RoomStateSnapshot, assignedRole: ParticipantRole, name: string) => {
-    setRoomId(snapshot.roomId);
-    setRole(assignedRole);
-    setDisplayName(name);
-    setParticipants(snapshot.participants);
-    setMedia(snapshot.media);
-    setPlayback(snapshot.playback);
-    setMessages(snapshot.messages);
-    sessionCredentialsRef.current = { roomId: snapshot.roomId, displayName: name };
-  }, []);
+  const applyRoomSnapshot = useCallback(
+    (snapshot: RoomStateSnapshot, assignedRole: ParticipantRole, name: string) => {
+      setRoomId(snapshot.roomId);
+      setRole(assignedRole);
+      setDisplayName(name);
+      setParticipants(snapshot.participants);
+      setMedia(snapshot.media);
+      setPlayback(snapshot.playback);
+      setMessages(snapshot.messages);
+      setIsRestoringSession(false);
+      setRestoreError(null);
+
+      const nextSession: StoredWatchSession = {
+        roomId: snapshot.roomId,
+        displayName: name,
+        media: snapshot.media,
+        playback: snapshot.playback,
+      };
+      sessionCredentialsRef.current = nextSession;
+      saveStoredSession(nextSession);
+
+      try {
+        localStorage.setItem('syncstream_display_name', name);
+      } catch {
+        // ignore storage errors
+      }
+    },
+    [],
+  );
 
   const createRoom = useCallback(
     (name: string): Promise<RoomActionAck> => {
@@ -86,12 +197,13 @@ export function useWatchParty(socket: Socket | null) {
           resolve({ ok: false, error: 'Not connected to the Watch Party server yet.' });
           return;
         }
+        const cleanName = name.trim();
         socket.emit(
           'create-room',
-          { displayName: name, clientId: clientIdRef.current },
+          { displayName: cleanName, clientId: clientIdRef.current },
           (res: RoomActionAck) => {
             if (res.ok && res.roomState && res.role) {
-              applyRoomSnapshot(res.roomState, res.role, name.trim());
+              applyRoomSnapshot(res.roomState, res.role, cleanName);
               pushToast(`Room ${res.roomState.roomId} created`, 'info');
             }
             resolve(res);
@@ -109,12 +221,13 @@ export function useWatchParty(socket: Socket | null) {
           resolve({ ok: false, error: 'Not connected to the Watch Party server yet.' });
           return;
         }
+        const cleanName = name.trim();
         socket.emit(
           'join-room',
-          { roomId: code, displayName: name, clientId: clientIdRef.current },
+          { roomId: code, displayName: cleanName, clientId: clientIdRef.current },
           (res: RoomActionAck) => {
             if (res.ok && res.roomState && res.role) {
-              applyRoomSnapshot(res.roomState, res.role, name.trim());
+              applyRoomSnapshot(res.roomState, res.role, cleanName);
               if (res.roomState.media) {
                 setRemoteCommand({
                   id: `${Date.now()}-join-sync`,
@@ -140,14 +253,24 @@ export function useWatchParty(socket: Socket | null) {
     [socket, applyRoomSnapshot, pushToast],
   );
 
+  const cancelRestore = useCallback(() => {
+    sessionCredentialsRef.current = null;
+    saveStoredSession(null);
+    setIsRestoringSession(false);
+    setRestoreError(null);
+  }, []);
+
   const leaveRoom = useCallback(() => {
     if (socket && roomId) {
       socket.emit('leave-room', { roomId });
     }
-    if (localObjectUrl) {
-      URL.revokeObjectURL(localObjectUrl);
+    if (localObjectUrlRef.current) {
+      URL.revokeObjectURL(localObjectUrlRef.current);
     }
     sessionCredentialsRef.current = null;
+    saveStoredSession(null);
+    setIsRestoringSession(false);
+    setRestoreError(null);
     setRoomId(null);
     setParticipants([]);
     setMedia(null);
@@ -155,12 +278,12 @@ export function useWatchParty(socket: Socket | null) {
     setLocalObjectUrl(null);
     setLocalFileName(null);
     setRemoteCommand(null);
-  }, [socket, roomId, localObjectUrl]);
+  }, [socket, roomId]);
 
   const setLocalVideoFile = useCallback(
     (file: File, shareWithRoom = true) => {
-      if (localObjectUrl) {
-        URL.revokeObjectURL(localObjectUrl);
+      if (localObjectUrlRef.current) {
+        URL.revokeObjectURL(localObjectUrlRef.current);
       }
       const nextUrl = URL.createObjectURL(file);
       setLocalObjectUrl(nextUrl);
@@ -179,7 +302,7 @@ export function useWatchParty(socket: Socket | null) {
         });
       }
     },
-    [localObjectUrl, socket, roomId],
+    [socket, roomId],
   );
 
   const setRemoteMedia = useCallback(
@@ -268,28 +391,97 @@ export function useWatchParty(socket: Socket | null) {
     [socket, roomId],
   );
 
-  // Re-join room automatically on Socket.io reconnect
+  // Auto-rejoin or restore room on page refresh or Socket.io reconnect
   useEffect(() => {
     if (!socket) return;
 
-    const handleConnect = () => {
+    const rejoinOrRestore = () => {
       const creds = sessionCredentialsRef.current;
-      if (!creds) return;
+      if (!creds) {
+        setIsRestoringSession(false);
+        return;
+      }
+
+      const liveSnapshot = playbackSnapshotGetterRef.current?.();
+      const latestPlayback = liveSnapshot
+        ? { ...liveSnapshot, updatedAt: Date.now() }
+        : creds.playback;
+
       socket.emit(
         'join-room',
         { roomId: creds.roomId, displayName: creds.displayName, clientId: clientIdRef.current },
         (res: RoomActionAck) => {
           if (res.ok && res.roomState && res.role) {
             applyRoomSnapshot(res.roomState, res.role, creds.displayName);
+            if (res.roomState.media) {
+              setRemoteCommand({
+                id: `${Date.now()}-reconnect-sync`,
+                type: 'sync',
+                isPlaying: res.roomState.playback.isPlaying,
+                currentTime: res.roomState.playback.currentTime,
+                playbackRate: res.roomState.playback.playbackRate,
+                actorName: 'Room',
+              });
+            }
             pushToast('Reconnected to Watch Party', 'sync');
+            return;
           }
+
+          // If room is genuinely full, return user to lobby with clear error
+          const errMsg = res.error || '';
+          if (errMsg.toLowerCase().includes('full')) {
+            sessionCredentialsRef.current = null;
+            saveStoredSession(null);
+            setIsRestoringSession(false);
+            setRoomId(null);
+            setRestoreError(errMsg);
+            return;
+          }
+
+          // Otherwise server restarted / serverless instance recycled -> restore room seamlessly
+          socket.emit(
+            'restore-room',
+            {
+              roomId: creds.roomId,
+              displayName: creds.displayName,
+              clientId: clientIdRef.current,
+              media: creds.media,
+              playback: latestPlayback,
+            },
+            (restoreRes: RoomActionAck) => {
+              if (restoreRes.ok && restoreRes.roomState && restoreRes.role) {
+                applyRoomSnapshot(restoreRes.roomState, restoreRes.role, creds.displayName);
+                if (restoreRes.roomState.media) {
+                  setRemoteCommand({
+                    id: `${Date.now()}-restore-sync`,
+                    type: 'sync',
+                    isPlaying: restoreRes.roomState.playback.isPlaying,
+                    currentTime: restoreRes.roomState.playback.currentTime,
+                    playbackRate: restoreRes.roomState.playback.playbackRate,
+                    actorName: 'Session',
+                  });
+                }
+                pushToast('Session restored seamlessly', 'sync');
+              } else {
+                sessionCredentialsRef.current = null;
+                saveStoredSession(null);
+                setIsRestoringSession(false);
+                setRoomId(null);
+                setRestoreError(restoreRes.error || 'Could not rejoin previous room.');
+              }
+            },
+          );
         },
       );
     };
 
-    socket.on('connect', handleConnect);
+    if (socket.connected && sessionCredentialsRef.current && !roomIdRef.current) {
+      rejoinOrRestore();
+    }
+
+    socket.on('connect', rejoinOrRestore);
     return () => {
-      socket.off('connect', handleConnect);
+      socket.off('connect', rejoinOrRestore);
     };
   }, [socket, applyRoomSnapshot, pushToast]);
 
@@ -327,6 +519,17 @@ export function useWatchParty(socket: Socket | null) {
       playback: PlaybackState;
       systemMessage: ChatMessage;
     }) => {
+      // Clear stale local blob URL if media switched away from our currently loaded local file
+      if (
+        localObjectUrlRef.current &&
+        (payload.media.sourceType !== 'local' ||
+          payload.media.fileName !== localFileNameRef.current)
+      ) {
+        URL.revokeObjectURL(localObjectUrlRef.current);
+        setLocalObjectUrl(null);
+        setLocalFileName(null);
+      }
+
       setMedia(payload.media);
       setPlayback(payload.playback);
       setMessages((prev) => [...prev, payload.systemMessage]);
@@ -341,7 +544,11 @@ export function useWatchParty(socket: Socket | null) {
       pushToast(`${payload.media.updatedBy} loaded a new video`, 'info');
     };
 
-    const onRemotePlay = (payload: { currentTime: number; playbackRate: number; actorName: string }) => {
+    const onRemotePlay = (payload: {
+      currentTime: number;
+      playbackRate: number;
+      actorName: string;
+    }) => {
       setPlayback((prev) => ({
         ...prev,
         isPlaying: true,
@@ -510,10 +717,14 @@ export function useWatchParty(socket: Socket | null) {
     remoteCommand,
     localObjectUrl,
     localFileName,
+    isRestoringSession,
+    restoreError,
+    restoringRoomId: sessionCredentialsRef.current?.roomId || null,
     playbackSnapshotGetterRef,
     pushToast,
     createRoom,
     joinRoom,
+    cancelRestore,
     leaveRoom,
     setLocalVideoFile,
     setRemoteMedia,

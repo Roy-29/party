@@ -212,6 +212,83 @@ export class RoomStore {
     };
   }
 
+  /**
+   * Restores a room after a server restart or serverless instance recycle,
+   * or joins normally if the room already exists.
+   */
+  restoreRoom(
+    rawRoomId: string,
+    displayName: string,
+    clientId: string,
+    socketId: string,
+    seed?: { media?: MediaSourceState | null; playback?: PlaybackState | null },
+    now = Date.now(),
+  ): { ok: true; roomState: RoomStateSnapshot; role: ParticipantRole; reconnected: boolean } | { ok: false; error: string } {
+    const roomId = normalizeRoomId(rawRoomId);
+    if (!roomId || roomId.length < 4 || roomId.length > 12) {
+      return { ok: false, error: 'Invalid room code.' };
+    }
+
+    if (this.rooms.has(roomId)) {
+      return this.joinRoom(roomId, displayName, clientId, socketId, now);
+    }
+
+    const cleanName = displayName.trim().slice(0, 32) || 'Host';
+    const participant: Participant = {
+      clientId,
+      socketId,
+      displayName: cleanName,
+      role: 'host',
+      connected: true,
+      joinedAt: now,
+      disconnectedAt: null,
+    };
+
+    const seedPlayback = seed?.playback;
+    const restoredPlayback: PlaybackState = seedPlayback
+      ? {
+          isPlaying: Boolean(seedPlayback.isPlaying),
+          currentTime: computeLiveTime(seedPlayback, now),
+          playbackRate:
+            typeof seedPlayback.playbackRate === 'number' && Number.isFinite(seedPlayback.playbackRate)
+              ? Math.min(4, Math.max(0.25, seedPlayback.playbackRate))
+              : 1,
+          updatedAt: now,
+        }
+      : {
+          isPlaying: false,
+          currentTime: 0,
+          playbackRate: 1,
+          updatedAt: now,
+        };
+
+    const room: InternalRoom = {
+      roomId,
+      createdAt: now,
+      participants: [participant],
+      media: seed?.media ? { ...seed.media } : null,
+      playback: restoredPlayback,
+      messages: [
+        {
+          id: crypto.randomUUID(),
+          senderName: 'SyncStream',
+          senderRole: 'system',
+          text: `${cleanName} restored room ${roomId}.`,
+          timestamp: now,
+        },
+      ],
+      emptySince: null,
+    };
+
+    this.rooms.set(roomId, room);
+    return {
+      ok: true,
+      roomState: this.toSnapshot(room, now),
+      role: 'host',
+      reconnected: true,
+    };
+  }
+
   getRoomSnapshot(rawRoomId: string, now = Date.now()): RoomStateSnapshot | null {
     const room = this.rooms.get(normalizeRoomId(rawRoomId));
     if (!room) return null;
