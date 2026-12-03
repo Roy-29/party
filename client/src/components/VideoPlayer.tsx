@@ -105,6 +105,10 @@ export function VideoPlayer({
   const remoteGuardUntilRef = useRef(0);
   const pendingRemoteSeekTargetRef = useRef<number | null>(null);
   const pendingRemoteSeekTimerRef = useRef<number | null>(null);
+  const pendingRemotePlayRef = useRef(false);
+  const pendingRemotePauseRef = useRef(false);
+  const pendingRemoteRateRef = useRef<number | null>(null);
+  const pendingRemoteCommandRef = useRef<RemoteSyncCommand | null>(null);
   const hideControlsTimerRef = useRef<number | null>(null);
   const playingSinceRef = useRef<number | null>(null);
 
@@ -253,7 +257,72 @@ export function VideoPlayer({
     }
   }, []);
 
-  // Apply incoming remote sync commands
+  // Apply incoming remote sync commands cleanly without echo loops
+  const applyRemoteCommandToVideo = useCallback(
+    (cmd: RemoteSyncCommand) => {
+      const video = videoRef.current;
+      if (!video || !resolvedVideoSrc || video.readyState === 0) {
+        pendingRemoteCommandRef.current = cmd;
+        return;
+      }
+      pendingRemoteCommandRef.current = null;
+
+      const drift = Math.abs((video.currentTime || 0) - cmd.currentTime);
+      const driftThreshold = cmd.type === 'heartbeat' ? 1.8 : 0.45;
+      const shouldSeek =
+        Number.isFinite(cmd.currentTime) &&
+        (drift > driftThreshold || cmd.type === 'seek' || cmd.type === 'sync');
+
+      const wantsPlay =
+        cmd.type === 'play' ||
+        ((cmd.type === 'sync' || cmd.type === 'heartbeat') && cmd.isPlaying === true);
+      const wantsPause =
+        cmd.type === 'pause' ||
+        ((cmd.type === 'sync' || cmd.type === 'heartbeat') && cmd.isPlaying === false);
+
+      runWithRemoteGuard(
+        () => {
+          if (typeof cmd.playbackRate === 'number' && video.playbackRate !== cmd.playbackRate) {
+            pendingRemoteRateRef.current = cmd.playbackRate;
+            video.playbackRate = cmd.playbackRate;
+            setPlaybackRate(cmd.playbackRate);
+          }
+
+          if (shouldSeek) {
+            const target = Math.max(0, cmd.currentTime);
+            video.currentTime = target;
+            setCurrentTime(target);
+          }
+
+          if (wantsPlay && video.paused) {
+            pendingRemotePlayRef.current = true;
+            pendingRemotePauseRef.current = false;
+            video
+              .play()
+              .then(() => {
+                setIsPlaying(true);
+                setAutoplayBlocked(false);
+              })
+              .catch((err: unknown) => {
+                pendingRemotePlayRef.current = false;
+                if (err instanceof DOMException && err.name === 'NotAllowedError') {
+                  setAutoplayBlocked(true);
+                }
+              });
+          } else if (wantsPause && !video.paused) {
+            pendingRemotePauseRef.current = true;
+            pendingRemotePlayRef.current = false;
+            video.pause();
+            setIsPlaying(false);
+            setAutoplayBlocked(false);
+          }
+        },
+        shouldSeek ? Math.max(0, cmd.currentTime) : undefined,
+      );
+    },
+    [resolvedVideoSrc, runWithRemoteGuard],
+  );
+
   useEffect(() => {
     if (!remoteCommand) return;
 
@@ -262,54 +331,8 @@ export function VideoPlayer({
       return;
     }
 
-    const video = videoRef.current;
-    if (!video || !resolvedVideoSrc || video.readyState === 0) return;
-
-    const drift = Math.abs((video.currentTime || 0) - remoteCommand.currentTime);
-    const shouldSeek =
-      Number.isFinite(remoteCommand.currentTime) &&
-      (drift > 0.45 || remoteCommand.type === 'seek' || remoteCommand.type === 'sync');
-
-    runWithRemoteGuard(
-      () => {
-        if (
-          typeof remoteCommand.playbackRate === 'number' &&
-          video.playbackRate !== remoteCommand.playbackRate
-        ) {
-          video.playbackRate = remoteCommand.playbackRate;
-          setPlaybackRate(remoteCommand.playbackRate);
-        }
-
-        if (shouldSeek) {
-          const target = Math.max(0, remoteCommand.currentTime);
-          video.currentTime = target;
-          setCurrentTime(target);
-        }
-
-        if (remoteCommand.type === 'play' || (remoteCommand.type === 'sync' && remoteCommand.isPlaying)) {
-          video
-            .play()
-            .then(() => {
-              setIsPlaying(true);
-              setAutoplayBlocked(false);
-            })
-            .catch((err: unknown) => {
-              if (err instanceof DOMException && err.name === 'NotAllowedError') {
-                setAutoplayBlocked(true);
-              }
-            });
-        } else if (
-          remoteCommand.type === 'pause' ||
-          (remoteCommand.type === 'sync' && remoteCommand.isPlaying === false)
-        ) {
-          video.pause();
-          setIsPlaying(false);
-          setAutoplayBlocked(false);
-        }
-      },
-      shouldSeek ? Math.max(0, remoteCommand.currentTime) : undefined,
-    );
-  }, [remoteCommand, media?.playbackMode, resolvedVideoSrc, runWithRemoteGuard]);
+    applyRemoteCommandToVideo(remoteCommand);
+  }, [remoteCommand, media?.playbackMode, applyRemoteCommandToVideo]);
 
   // Keep embed cue stopwatch ticking when Drive embed mode is active
   useEffect(() => {
@@ -664,6 +687,13 @@ export function VideoPlayer({
               video.muted = isMuted;
               video.volume = volume;
 
+              const pendingCmd = pendingRemoteCommandRef.current;
+              if (pendingCmd) {
+                pendingRemoteCommandRef.current = null;
+                applyRemoteCommandToVideo(pendingCmd);
+                return;
+              }
+
               const liveTarget = playback.isPlaying
                 ? playback.currentTime +
                   Math.max(0, (Date.now() - playback.updatedAt) / 1000) * playback.playbackRate
@@ -674,6 +704,7 @@ export function VideoPlayer({
               runWithRemoteGuard(
                 () => {
                   if (video.playbackRate !== playback.playbackRate) {
+                    pendingRemoteRateRef.current = playback.playbackRate;
                     video.playbackRate = playback.playbackRate;
                     setPlaybackRate(playback.playbackRate);
                   }
@@ -682,6 +713,7 @@ export function VideoPlayer({
                     setCurrentTime(clampedTarget);
                   }
                   if (playback.isPlaying && video.paused) {
+                    pendingRemotePlayRef.current = true;
                     video
                       .play()
                       .then(() => {
@@ -689,6 +721,7 @@ export function VideoPlayer({
                         setAutoplayBlocked(false);
                       })
                       .catch((err: unknown) => {
+                        pendingRemotePlayRef.current = false;
                         if (err instanceof DOMException && err.name === 'NotAllowedError') {
                           setAutoplayBlocked(true);
                         }
@@ -756,6 +789,10 @@ export function VideoPlayer({
             }}
             onPlay={() => {
               setIsPlaying(true);
+              if (pendingRemotePlayRef.current) {
+                pendingRemotePlayRef.current = false;
+                return;
+              }
               if (!isGuardActive() && videoRef.current) {
                 onPlay(videoRef.current.currentTime, videoRef.current.playbackRate);
               }
@@ -763,6 +800,10 @@ export function VideoPlayer({
             onPause={() => {
               setIsPlaying(false);
               playingSinceRef.current = null;
+              if (pendingRemotePauseRef.current) {
+                pendingRemotePauseRef.current = false;
+                return;
+              }
               if (!isGuardActive() && videoRef.current && !videoRef.current.ended) {
                 onPause(videoRef.current.currentTime);
               }
@@ -786,9 +827,18 @@ export function VideoPlayer({
               }
             }}
             onRateChange={() => {
-              if (!isGuardActive() && videoRef.current) {
-                setPlaybackRate(videoRef.current.playbackRate);
-                onRateChange(videoRef.current.playbackRate, videoRef.current.currentTime);
+              const video = videoRef.current;
+              if (!video) return;
+              if (
+                pendingRemoteRateRef.current !== null &&
+                Math.abs(video.playbackRate - pendingRemoteRateRef.current) < 0.01
+              ) {
+                pendingRemoteRateRef.current = null;
+                return;
+              }
+              if (!isGuardActive()) {
+                setPlaybackRate(video.playbackRate);
+                onRateChange(video.playbackRate, video.currentTime);
               }
             }}
             onError={() => {
@@ -1140,6 +1190,9 @@ export function VideoPlayer({
             <span className="text-[11px] text-zinc-400 sm:text-xs">
               Cue:{' '}
               <strong className="font-mono text-zinc-100">{formatTimestamp(embedElapsed)}</strong>
+            </span>
+            <span className="hidden text-[11px] text-zinc-500 md:inline">
+              · Manual sync (Google iframe blocks auto-sync)
             </span>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2">

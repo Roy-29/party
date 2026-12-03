@@ -96,6 +96,7 @@ export interface SyncReportPayload {
   currentTime: number;
   playbackRate: number;
   targetSocketId?: string;
+  isHeartbeat?: boolean;
 }
 
 export interface ChatMessagePayload {

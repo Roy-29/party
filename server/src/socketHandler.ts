@@ -244,6 +244,7 @@ export function registerWatchPartySocket(io: Server, store: RoomStore): void {
         currentTime: updated.playback.currentTime,
         playbackRate: updated.playback.playbackRate,
         fromName: updated.sender.displayName,
+        isHeartbeat: Boolean(payload.isHeartbeat),
       };
 
       if (payload.targetSocketId) {

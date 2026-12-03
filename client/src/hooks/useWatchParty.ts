@@ -16,7 +16,7 @@ import { getOrCreateClientId } from './useSocket';
 
 export interface RemoteSyncCommand {
   id: string;
-  type: 'play' | 'pause' | 'seek' | 'rate' | 'sync';
+  type: 'play' | 'pause' | 'seek' | 'rate' | 'sync' | 'heartbeat';
   isPlaying?: boolean;
   currentTime: number;
   playbackRate?: number;
@@ -642,6 +642,7 @@ export function useWatchParty(socket: Socket | null) {
       currentTime: number;
       playbackRate: number;
       fromName: string;
+      isHeartbeat?: boolean;
     }) => {
       setPlayback({
         isPlaying: payload.isPlaying,
@@ -650,14 +651,16 @@ export function useWatchParty(socket: Socket | null) {
         updatedAt: Date.now(),
       });
       setRemoteCommand({
-        id: `${Date.now()}-sync`,
-        type: 'sync',
+        id: `${Date.now()}-${payload.isHeartbeat ? 'hb' : 'sync'}`,
+        type: payload.isHeartbeat ? 'heartbeat' : 'sync',
         isPlaying: payload.isPlaying,
         currentTime: payload.currentTime,
         playbackRate: payload.playbackRate,
         actorName: payload.fromName,
       });
-      pushToast(`Synced to ${formatTimestamp(payload.currentTime)}`, 'sync');
+      if (!payload.isHeartbeat) {
+        pushToast(`Synced to ${formatTimestamp(payload.currentTime)}`, 'sync');
+      }
     };
 
     const onChatMessage = (msg: ChatMessage) => {
@@ -702,6 +705,36 @@ export function useWatchParty(socket: Socket | null) {
       socket.off('reaction', onReaction);
     };
   }, [socket, pushToast]);
+
+  // Periodic Host Heartbeat Sync (every 5s while playing <video>) to heal buffering drift automatically
+  useEffect(() => {
+    const connectedPeers = participants.filter((p) => p.connected).length;
+    if (
+      !socket ||
+      !socket.connected ||
+      !roomId ||
+      role !== 'host' ||
+      connectedPeers < 2 ||
+      media?.playbackMode !== 'video' ||
+      !playback.isPlaying
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      const snap = playbackSnapshotGetterRef.current?.();
+      if (!snap || !snap.isPlaying) return;
+      socket.emit('sync-report', {
+        roomId,
+        isPlaying: snap.isPlaying,
+        currentTime: snap.currentTime,
+        playbackRate: snap.playbackRate,
+        isHeartbeat: true,
+      });
+    }, 5000);
+
+    return () => window.clearInterval(timer);
+  }, [socket, roomId, role, participants, media?.playbackMode, playback.isPlaying]);
 
   return {
     clientId: clientIdRef.current,
