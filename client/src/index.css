@@ -9,6 +9,7 @@
   input::placeholder,
   textarea::placeholder {
     color: var(--color-zinc-500);
+    letter-spacing: normal;
   }
 }
 

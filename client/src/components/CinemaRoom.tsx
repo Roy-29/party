@@ -97,7 +97,7 @@ export function CinemaRoom({
       />
 
       {/* Main Cinema Grid: Sticky Video Stage on mobile + Side/Bottom Chat */}
-      <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-3 p-2.5 sm:gap-4 sm:p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-5">
+      <main className="mx-auto flex w-full max-w-400 flex-1 flex-col gap-3 p-2.5 sm:gap-4 sm:p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-5">
         {/* Left: Video Stage & Inline Quick Media Strip */}
         <section className="flex flex-col gap-3">
           <div className={media ? 'sticky top-2 z-20 lg:static' : ''}>
