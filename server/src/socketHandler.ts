@@ -46,7 +46,7 @@ export function registerWatchPartySocket(io: Server, store: RoomStore): void {
       }
 
       const result = store.joinRoom(roomId, displayName, clientId, socket.id);
-      if (!result.ok) {
+      if ('error' in result) {
         ack?.({ ok: false, error: result.error });
         return;
       }

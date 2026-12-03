@@ -33,7 +33,7 @@ function resolveSocketConfig(): SocketConnectionConfig {
     // Deployed on Vercel: connect to Vercel Function Socket.IO endpoint
     return {
       url: window.location.origin,
-      path: '/api/socket-io/socket.io',
+      path: '/api/socket-io',
       transports: ['websocket'],
     };
   }
