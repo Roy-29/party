@@ -78,7 +78,7 @@ export function LobbyScreen({
   const isConnected = connectionStatus === 'connected';
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden bg-zinc-950 px-4 py-8 text-zinc-100">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-zinc-950 px-4 py-8 text-zinc-100">
       {/* Subtle Cinema Ambient Glow */}
       <div className="pointer-events-none absolute top-0 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-amber-500/10 blur-[120px]" />
 
@@ -189,7 +189,7 @@ export function LobbyScreen({
                 }}
                 maxLength={32}
                 placeholder="e.g., Maya"
-                className="w-full rounded-xl border border-white/10 bg-zinc-950/90 px-3.5 py-2.5 text-base text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none sm:text-sm"
+                className="w-full rounded-xl border border-white/10 bg-zinc-950/90 px-3.5 py-2.5 text-base text-zinc-100 outline-none focus:ring-2 focus:ring-amber-500/50 sm:text-sm"
               />
             </div>
 
@@ -207,7 +207,7 @@ export function LobbyScreen({
                   }}
                   maxLength={12}
                   placeholder="e.g., CINE42"
-                  className="w-full rounded-xl border border-white/10 bg-zinc-950/90 px-3.5 py-2.5 font-mono text-base tracking-widest text-amber-300 uppercase placeholder:tracking-normal placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none sm:text-sm"
+                  className="w-full rounded-xl border border-white/10 bg-zinc-950/90 px-3.5 py-2.5 font-mono text-base tracking-widest text-amber-300 uppercase outline-none placeholder:tracking-normal focus:ring-2 focus:ring-amber-500/50 sm:text-sm"
                 />
               </div>
             )}

@@ -5,6 +5,13 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+@layer base {
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-zinc-500);
+  }
+}
+
 @keyframes floatUpReaction {
   0% {
     opacity: 0;

@@ -35,7 +35,7 @@ export function ChatPanel({
   };
 
   return (
-    <aside className="flex h-full min-h-[340px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/75 backdrop-blur-md lg:min-h-0">
+    <aside className="flex h-full min-h-85 flex-col overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/75 backdrop-blur-md lg:min-h-0">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
         <div className="flex items-center gap-2">
@@ -107,7 +107,7 @@ export function ChatPanel({
                 </span>
               </div>
               <div
-                className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed break-words sm:text-[13px] ${
+                className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed wrap-break-word sm:text-[13px] ${
                   isSelf
                     ? 'rounded-tr-sm bg-amber-500/90 font-medium text-zinc-950'
                     : 'rounded-tl-sm border border-white/10 bg-zinc-800/80 text-zinc-100'
@@ -133,7 +133,7 @@ export function ChatPanel({
           disabled={disabled}
           maxLength={1000}
           placeholder={disabled ? 'Reconnecting to chat...' : 'Message your friend...'}
-          className="flex-1 rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-base text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500/60 focus:outline-none sm:text-sm"
+          className="flex-1 rounded-xl border border-white/10 bg-zinc-900 px-3 py-2 text-base text-zinc-100 outline-none focus:ring-2 focus:ring-amber-500/50 sm:text-sm"
         />
         <button
           type="submit"

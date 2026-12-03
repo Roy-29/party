@@ -190,7 +190,7 @@ export function MediaSourcePanel({
                   setError(null);
                 }}
                 placeholder="https://drive.google.com/file/d/1A2B3C.../view?usp=sharing"
-                className="w-full rounded-xl border border-white/10 bg-zinc-950/90 py-2.5 pr-3 pl-9 text-base text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none sm:text-sm"
+                className="w-full rounded-xl border border-white/10 bg-zinc-950/90 py-2.5 pr-3 pl-9 text-base text-zinc-100 outline-none focus:ring-2 focus:ring-amber-500/50 sm:text-sm"
               />
             </div>
 
@@ -216,7 +216,7 @@ export function MediaSourcePanel({
                   value={customTitle}
                   onChange={(e) => setCustomTitle(e.target.value)}
                   placeholder="e.g., Interstellar (1080p)"
-                  className="w-full rounded-xl border border-white/10 bg-zinc-950/80 px-3 py-2 text-base text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none sm:text-xs"
+                  className="w-full rounded-xl border border-white/10 bg-zinc-950/80 px-3 py-2 text-base text-zinc-100 outline-none focus:ring-2 focus:ring-amber-500/50 sm:text-xs"
                 />
               </div>
 
@@ -273,7 +273,7 @@ export function MediaSourcePanel({
                 setError(null);
               }}
               placeholder="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
-              className="w-full rounded-xl border border-white/10 bg-zinc-950/90 px-3 py-2.5 text-base text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none sm:text-sm"
+              className="w-full rounded-xl border border-white/10 bg-zinc-950/90 px-3 py-2.5 text-base text-zinc-100 outline-none focus:ring-2 focus:ring-amber-500/50 sm:text-sm"
             />
           </div>
 

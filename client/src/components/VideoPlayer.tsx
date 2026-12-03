@@ -519,7 +519,7 @@ export function VideoPlayer({
                     {isSelf ? 'You' : msg.senderName} · {formatClockTime(msg.timestamp)}
                   </span>
                   <div
-                    className={`max-w-[85%] rounded-xl px-2.5 py-1.5 text-xs break-words ${
+                    className={`max-w-[85%] rounded-xl px-2.5 py-1.5 text-xs wrap-break-word ${
                       isSelf
                         ? 'bg-amber-500 font-medium text-zinc-950'
                         : 'bg-zinc-800/90 text-zinc-100'
@@ -543,7 +543,7 @@ export function VideoPlayer({
               onChange={(e) => setOverlayDraft(e.target.value)}
               disabled={chatDisabled}
               placeholder="Chat..."
-              className="flex-1 rounded-lg border border-white/10 bg-zinc-900/90 px-2.5 py-1.5 text-base text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500/60 focus:outline-none sm:text-xs"
+              className="flex-1 rounded-lg border border-white/10 bg-zinc-900/90 px-2.5 py-1.5 text-base text-zinc-100 outline-none focus:ring-2 focus:ring-amber-500/50 sm:text-xs"
             />
             <button
               type="submit"
@@ -1001,7 +1001,7 @@ export function VideoPlayer({
                     aria-label="Playback speed"
                     value={playbackRate}
                     onChange={(e) => handleRateSelect(Number(e.target.value))}
-                    className="h-8 cursor-pointer rounded-lg border border-white/10 bg-zinc-900/90 px-2 font-mono text-[11px] text-zinc-200 focus:border-amber-500/60 focus:outline-none"
+                    className="h-8 cursor-pointer rounded-lg border border-white/10 bg-zinc-900/90 px-2 font-mono text-[11px] text-zinc-200 outline-none focus:ring-2 focus:ring-amber-500/50"
                   >
                     {PLAYBACK_RATES.map((r) => (
                       <option key={r} value={r}>

@@ -86,7 +86,7 @@ export function CinemaRoom({
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-zinc-950 text-zinc-100">
+    <div className="flex min-h-dvh flex-col bg-zinc-950 text-zinc-100">
       <HeaderBar
         roomId={roomId}
         participants={participants}
@@ -138,7 +138,7 @@ export function CinemaRoom({
         </section>
 
         {/* Right / Bottom: Chat & Reactions */}
-        <div className="flex min-h-[320px] flex-1 flex-col lg:h-[calc(100dvh-106px)] lg:flex-none">
+        <div className="flex min-h-80 flex-1 flex-col lg:h-[calc(100dvh-106px)] lg:flex-none">
           <ChatPanel
             messages={messages}
             currentUserName={displayName}
