@@ -558,7 +558,7 @@ export function VideoPlayer({
 
       {/* Case 1: No media loaded yet */}
       {!media && (
-        <div className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(ellipse_at_top,_rgba(245,158,11,0.12),_transparent_65%)] p-6 text-center">
+        <div className="flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.12),transparent_65%)] p-6 text-center">
           <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-500/25 bg-amber-500/10 text-amber-400">
             <Film className="h-7 w-7" />
           </div>
@@ -850,7 +850,7 @@ export function VideoPlayer({
           {/* Custom Cinema Controls Overlay */}
           {!streamError && (
             <div
-              className={`absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/95 via-black/70 to-transparent px-3 pt-10 pb-3 transition-opacity duration-200 sm:px-4 ${
+              className={`absolute inset-x-0 bottom-0 z-10 bg-linear-to-t from-black/95 via-black/70 to-transparent px-3 pt-10 pb-3 transition-opacity duration-200 sm:px-4 ${
                 showControls || !isPlaying ? 'opacity-100' : 'pointer-events-none opacity-0'
               }`}
             >
