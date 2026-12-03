@@ -100,7 +100,7 @@ export function CinemaRoom({
       <main className="mx-auto flex w-full max-w-400 flex-1 flex-col gap-3 p-2.5 sm:gap-4 sm:p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-5">
         {/* Left: Video Stage & Inline Quick Media Strip */}
         <section className="flex flex-col gap-3">
-          <div className={media ? 'sticky top-2 z-20 lg:static' : ''}>
+          <div className={media ? 'portrait:sticky portrait:top-2 portrait:z-20 lg:static' : ''}>
             <VideoPlayer
               media={media}
               playback={playback}

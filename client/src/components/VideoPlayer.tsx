@@ -119,6 +119,8 @@ export function VideoPlayer({
   const [volume, setVolume] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
+  const effectiveFullscreen = isFullscreen || isPseudoFullscreen;
   const [showControls, setShowControls] = useState(true);
   const [isBuffering, setIsBuffering] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
@@ -138,7 +140,7 @@ export function VideoPlayer({
 
   useEffect(() => {
     if (messages.length > prevMsgCountRef.current) {
-      if (!overlayChatOpen && isFullscreen) {
+      if (!overlayChatOpen && effectiveFullscreen) {
         setUnreadCount((c) => c + (messages.length - prevMsgCountRef.current));
       }
     }
@@ -146,14 +148,14 @@ export function VideoPlayer({
     if (overlayChatOpen) {
       overlayChatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
-  }, [messages.length, overlayChatOpen, isFullscreen]);
+  }, [messages.length, overlayChatOpen, effectiveFullscreen]);
 
   useEffect(() => {
-    if (!isFullscreen) {
+    if (!effectiveFullscreen) {
       setOverlayChatOpen(false);
       setUnreadCount(0);
     }
-  }, [isFullscreen]);
+  }, [effectiveFullscreen]);
 
   const handleOverlayChatSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -437,18 +439,30 @@ export function VideoPlayer({
     const el = containerRef.current;
     const video = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
     if (!el) return;
+
+    if (isPseudoFullscreen) {
+      setIsPseudoFullscreen(false);
+      return;
+    }
+
     if (!document.fullscreenElement) {
       if (el.requestFullscreen) {
         el.requestFullscreen().catch(() => {
-          video?.webkitEnterFullscreen?.();
+          if (video?.webkitEnterFullscreen) {
+            video.webkitEnterFullscreen();
+          } else {
+            setIsPseudoFullscreen(true);
+          }
         });
+      } else if (video?.webkitEnterFullscreen) {
+        video.webkitEnterFullscreen();
       } else {
-        video?.webkitEnterFullscreen?.();
+        setIsPseudoFullscreen(true);
       }
     } else {
       document.exitFullscreen?.().catch(() => {});
     }
-  }, []);
+  }, [isPseudoFullscreen]);
 
   const handleResumeAutoplay = () => {
     const video = videoRef.current;
@@ -474,9 +488,15 @@ export function VideoPlayer({
       onMouseMove={revealControls}
       onTouchStart={revealControls}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && overlayChatOpen) {
-          setOverlayChatOpen(false);
-          return;
+        if (e.key === 'Escape') {
+          if (overlayChatOpen) {
+            setOverlayChatOpen(false);
+            return;
+          }
+          if (isPseudoFullscreen) {
+            setIsPseudoFullscreen(false);
+            return;
+          }
         }
         if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
         if (e.code === 'Space') {
@@ -496,11 +516,15 @@ export function VideoPlayer({
           handleToggleMute();
         }
       }}
-      className="group flex w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl focus:outline-none"
+      className={
+        isPseudoFullscreen
+          ? 'group fixed inset-0 z-50 flex h-dvh w-screen flex-col overflow-hidden bg-black focus:outline-none'
+          : 'group mx-auto flex w-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl focus:outline-none landscape:max-w-[calc((100dvh-110px)*16/9)] lg:landscape:max-w-full'
+      }
     >
       <div
         className={
-          isFullscreen
+          effectiveFullscreen
             ? 'relative min-h-0 w-full flex-1 overflow-hidden bg-black'
             : 'relative aspect-video w-full overflow-hidden bg-black'
         }
@@ -1163,10 +1187,10 @@ export function VideoPlayer({
                   <button
                     type="button"
                     onClick={handleToggleFullscreen}
-                    aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                    aria-label={effectiveFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
                     className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-200 transition hover:bg-white/10"
                   >
-                    {isFullscreen ? (
+                    {effectiveFullscreen ? (
                       <Minimize className="h-4 w-4" />
                     ) : (
                       <Maximize className="h-4 w-4" />
@@ -1235,10 +1259,10 @@ export function VideoPlayer({
             <button
               type="button"
               onClick={handleToggleFullscreen}
-              aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              aria-label={effectiveFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
               className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
             >
-              {isFullscreen ? (
+              {effectiveFullscreen ? (
                 <Minimize className="h-3.5 w-3.5" />
               ) : (
                 <Maximize className="h-3.5 w-3.5" />
