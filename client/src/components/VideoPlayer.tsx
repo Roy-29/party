@@ -127,6 +127,7 @@ export function VideoPlayer({
   const [unsupportedAudio, setUnsupportedAudio] = useState(false);
   const [audioWarningDismissed, setAudioWarningDismissed] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [mutedByAutoplay, setMutedByAutoplay] = useState(false);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [hoverPercent, setHoverPercent] = useState(0);
   const [overlayChatOpen, setOverlayChatOpen] = useState(false);
@@ -210,6 +211,7 @@ export function VideoPlayer({
     setUnsupportedAudio(false);
     setAudioWarningDismissed(false);
     setAutoplayBlocked(false);
+    setMutedByAutoplay(false);
     playingSinceRef.current = null;
 
     if (hlsRef.current) {
@@ -265,6 +267,40 @@ export function VideoPlayer({
     }
   }, []);
 
+  // Attempt remote play with automatic muted fallback if browser blocks unmuted autoplay
+  const attemptRemotePlay = useCallback((video: HTMLVideoElement) => {
+    pendingRemotePlayRef.current = true;
+    pendingRemotePauseRef.current = false;
+    video
+      .play()
+      .then(() => {
+        setIsPlaying(true);
+        setAutoplayBlocked(false);
+      })
+      .catch(() => {
+        if (!video.muted) {
+          video.muted = true;
+          setIsMuted(true);
+          setMutedByAutoplay(true);
+          pendingRemotePlayRef.current = true;
+          video
+            .play()
+            .then(() => {
+              setIsPlaying(true);
+              setAutoplayBlocked(false);
+            })
+            .catch(() => {
+              pendingRemotePlayRef.current = false;
+              setMutedByAutoplay(false);
+              setAutoplayBlocked(true);
+            });
+        } else {
+          pendingRemotePlayRef.current = false;
+          setAutoplayBlocked(true);
+        }
+      });
+  }, []);
+
   // Apply incoming remote sync commands cleanly without echo loops
   const applyRemoteCommandToVideo = useCallback(
     (cmd: RemoteSyncCommand) => {
@@ -303,20 +339,7 @@ export function VideoPlayer({
           }
 
           if (wantsPlay && video.paused) {
-            pendingRemotePlayRef.current = true;
-            pendingRemotePauseRef.current = false;
-            video
-              .play()
-              .then(() => {
-                setIsPlaying(true);
-                setAutoplayBlocked(false);
-              })
-              .catch((err: unknown) => {
-                pendingRemotePlayRef.current = false;
-                if (err instanceof DOMException && err.name === 'NotAllowedError') {
-                  setAutoplayBlocked(true);
-                }
-              });
+            attemptRemotePlay(video);
           } else if (wantsPause && !video.paused) {
             pendingRemotePauseRef.current = true;
             pendingRemotePlayRef.current = false;
@@ -328,7 +351,7 @@ export function VideoPlayer({
         shouldSeek ? Math.max(0, cmd.currentTime) : undefined,
       );
     },
-    [resolvedVideoSrc, runWithRemoteGuard],
+    [resolvedVideoSrc, runWithRemoteGuard, attemptRemotePlay],
   );
 
   useEffect(() => {
@@ -429,6 +452,9 @@ export function VideoPlayer({
     const nextMuted = !video.muted;
     video.muted = nextMuted;
     setIsMuted(nextMuted);
+    if (!nextMuted) {
+      setMutedByAutoplay(false);
+    }
   }, []);
 
   const handleVolumeChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -746,23 +772,18 @@ export function VideoPlayer({
                     setCurrentTime(clampedTarget);
                   }
                   if (playback.isPlaying && video.paused) {
-                    pendingRemotePlayRef.current = true;
-                    video
-                      .play()
-                      .then(() => {
-                        setIsPlaying(true);
-                        setAutoplayBlocked(false);
-                      })
-                      .catch((err: unknown) => {
-                        pendingRemotePlayRef.current = false;
-                        if (err instanceof DOMException && err.name === 'NotAllowedError') {
-                          setAutoplayBlocked(true);
-                        }
-                      });
+                    attemptRemotePlay(video);
                   }
                 },
                 clampedTarget > 0.5 ? clampedTarget : undefined,
               );
+            }}
+            onCanPlay={() => {
+              const video = videoRef.current;
+              if (!video || !playback.isPlaying || !video.paused || autoplayBlocked) return;
+              runWithRemoteGuard(() => {
+                attemptRemotePlay(video);
+              });
             }}
             onTimeUpdate={() => {
               const video = videoRef.current;
@@ -941,6 +962,28 @@ export function VideoPlayer({
                   Dismiss
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* Muted-by-autoplay Unmute Pill */}
+          {mutedByAutoplay && !autoplayBlocked && !streamError && (
+            <div className="pointer-events-none absolute top-3 left-1/2 z-30 -translate-x-1/2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const video = videoRef.current;
+                  if (!video) return;
+                  video.muted = false;
+                  if (video.volume === 0) video.volume = 1;
+                  setIsMuted(false);
+                  setMutedByAutoplay(false);
+                }}
+                className="pointer-events-auto flex items-center gap-2 rounded-full border border-amber-400/50 bg-amber-500 px-4 py-2 text-xs font-semibold text-zinc-950 shadow-xl transition hover:bg-amber-400 active:scale-95"
+              >
+                <VolumeX className="h-4 w-4" />
+                <span>Muted by browser — Tap to Unmute</span>
+              </button>
             </div>
           )}
 
